@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriCalc — Plan Nutricional y Registro de Comidas</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path>
+                        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1>NutriCalc</h1>
+                    <p class="subtitle">Tu calculadora nutricional paso a paso</p>
+                </div>
+            </div>
+
+            <nav class="tabs" role="tablist" aria-label="Secciones principales">
+                <button type="button" class="tab-btn active" role="tab" id="tab-plan" aria-selected="true" data-vista="vista-plan">
+                    Mi Plan
+                </button>
+                <button type="button" class="tab-btn" role="tab" id="tab-comidas" aria-selected="false" data-vista="vista-comidas">
+                    Registro de Comidas
+                    <span class="tab-counter" id="badge-comidas">0</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" id="tab-guia" aria-selected="false" data-vista="vista-guia">
+                    Fórmulas
+                </button>
+            </nav>
+
+            <div class="topbar-date" id="fecha-actual">Hoy</div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="notificacion" class="toast oculto" role="status" aria-live="polite"></div>
+
+        <!-- ==================== VISTA 1: MI PLAN ==================== -->
+        <section id="vista-plan" class="vista" role="tabpanel" aria-labelledby="tab-plan">
+            <div class="hero-banner">
+                <div>
+                    <h2>Configura tu plan nutricional en 3 pasos simples</h2>
+                    <p>Ingresa tus datos una sola vez: calculamos tu <strong>metabolismo basal (TMB)</strong>, tu <strong>gasto calórico diario</strong> y el reparto exacto de tus <strong>macronutrientes</strong>.</p>
+                </div>
+                <button type="button" id="btn-cargar-ejemplo" class="btn btn-soft">Probar con ejemplo</button>
+            </div>
+
+            <div class="plan-layout">
+                <!-- Columna izquierda: Configuración guiada -->
+                <div class="plan-inputs">
+                    <!-- Bloque A: Perfil corporal -->
+                    <article class="card">
+                        <div class="card-head">
+                            <span class="step-pill">Paso 1</span>
+                            <div>
+                                <h3>Tus datos corporales (TMB)</h3>
+                                <p class="muted">Usamos la fórmula Mifflin-St Jeor según tu sexo.</p>
+                            </div>
+                        </div>
+
+                        <div class="segmented-control" role="group" aria-label="Selecciona sexo">
+                            <button type="button" class="seg-btn active" id="btn-sexo-m" data-sexo="MASCULINO">Hombre</button>
+                            <button type="button" class="seg-btn" id="btn-sexo-f" data-sexo="FEMENINO">Mujer</button>
+                        </div>
+
+                        <div class="fields-3">
+                            <div class="field">
+                                <label for="input-peso">Peso (kg)</label>
+                                <input id="input-peso" type="number" step="0.5" min="1" max="500" value="72" placeholder="72">
+                            </div>
+                            <div class="field">
+                                <label for="input-altura">Altura (cm)</label>
+                                <input id="input-altura" type="number" step="1" min="50" max="300" value="175" placeholder="175">
+                            </div>
+                            <div class="field">
+                                <label for="input-edad">Edad (años)</label>
+                                <input id="input-edad" type="number" step="1" min="1" max="120" value="28" placeholder="28">
+                            </div>
+                        </div>
+                        <div id="error-tmb" class="alert alert-error oculto" role="alert"></div>
+                    </article>
+
+                    <!-- Bloque B: Nivel de actividad -->
+                    <article class="card">
+                        <div class="card-head">
+                            <span class="step-pill">Paso 2</span>
+                            <div>
+                                <h3>¿Qué tan activo eres en tu semana?</h3>
+                                <p class="muted">Multiplicamos tu TMB por el factor de actividad para obtener tu gasto diario.</p>
+                            </div>
+                        </div>
+
+                        <div id="grid-actividad" class="activity-grid" role="radiogroup" aria-label="Nivel de actividad física"></div>
+                        <div id="error-gasto" class="alert alert-error oculto" role="alert"></div>
+                    </article>
+
+                    <!-- Bloque C: Objetivo y Macronutrientes -->
+                    <article class="card">
+                        <div class="card-head">
+                            <span class="step-pill">Paso 3</span>
+                            <div>
+                                <h3>Meta calórica y reparto de macros</h3>
+                                <p class="muted">Elige si buscas mantener, bajar o subir de peso y ajusta los porcentajes hasta sumar 100%.</p>
+                            </div>
+                        </div>
+
+                        <div class="goal-selector" role="group" aria-label="Objetivo calórico">
+                            <button type="button" class="goal-card" data-ajuste="-300">
+                                <span class="goal-title">Bajar grasa</span>
+                                <span class="goal-delta">−300 kcal</span>
+                            </button>
+                            <button type="button" class="goal-card active" data-ajuste="0">
+                                <span class="goal-title">Mantener</span>
+                                <span class="goal-delta">Gasto exacto</span>
+                            </button>
+                            <button type="button" class="goal-card" data-ajuste="300">
+                                <span class="goal-title">Ganar músculo</span>
+                                <span class="goal-delta">+300 kcal</span>
+                            </button>
+                        </div>
+
+                        <div class="custom-kcal-row">
+                            <label for="input-calorias-meta">Calorías objetivo diarias (kcal)</label>
+                            <div class="kcal-input-wrap">
+                                <input id="input-calorias-meta" type="number" step="10" min="100" value="2500">
+                                <button type="button" id="btn-sync-tdee" class="btn btn-xs btn-ghost">Usar gasto diario</button>
+                            </div>
+                        </div>
+
+                        <div class="divider"></div>
+
+                        <div class="presets-row">
+                            <span class="presets-title">Plantillas rápidas:</span>
+                            <button type="button" class="chip active" data-preset="30,40,30">Equilibrada 30/40/30</button>
+                            <button type="button" class="chip" data-preset="35,40,25">Definición 35/40/25</button>
+                            <button type="button" class="chip" data-preset="25,50,25">Deportista 25/50/25</button>
+                            <button type="button" class="chip" data-preset="30,20,50">Low-Carb 30/20/50</button>
+                        </div>
+
+                        <div class="sliders-stack">
+                            <div class="slider-row">
+                                <div class="slider-label-row">
+                                    <span class="dot dot-prot"></span>
+                                    <label for="pct-prot">Proteínas <span class="muted">(4 kcal/g)</span></label>
+                                    <div class="pct-box">
+                                        <input id="pct-prot" type="number" min="0" max="100" step="1" value="30">
+                                        <span>%</span>
+                                    </div>
+                                </div>
+                                <input id="range-prot" class="range range-prot" type="range" min="0" max="100" step="1" value="30" aria-label="Porcentaje de proteínas">
+                            </div>
+
+                            <div class="slider-row">
+                                <div class="slider-label-row">
+                                    <span class="dot dot-carb"></span>
+                                    <label for="pct-carb">Carbohidratos <span class="muted">(4 kcal/g)</span></label>
+                                    <div class="pct-box">
+                                        <input id="pct-carb" type="number" min="0" max="100" step="1" value="40">
+                                        <span>%</span>
+                                    </div>
+                                </div>
+                                <input id="range-carb" class="range range-carb" type="range" min="0" max="100" step="1" value="40" aria-label="Porcentaje de carbohidratos">
+                            </div>
+
+                            <div class="slider-row">
+                                <div class="slider-label-row">
+                                    <span class="dot dot-fat"></span>
+                                    <label for="pct-fat">Grasas <span class="muted">(9 kcal/g)</span></label>
+                                    <div class="pct-box">
+                                        <input id="pct-fat" type="number" min="0" max="100" step="1" value="30">
+                                        <span>%</span>
+                                    </div>
+                                </div>
+                                <input id="range-fat" class="range range-fat" type="range" min="0" max="100" step="1" value="30" aria-label="Porcentaje de grasas">
+                            </div>
+                        </div>
+
+                        <div class="sum-bar">
+                            <span id="estado-suma-macros" class="sum-pill sum-ok">Suma: 100% — Listo</span>
+                            <div class="sum-actions">
+                                <button type="button" id="btn-auto-100" class="btn btn-xs btn-ghost oculto">Ajustar a 100%</button>
+                                <button type="button" id="btn-calcular-plan" class="btn btn-primary">Actualizar plan</button>
+                            </div>
+                        </div>
+
+                        <div id="error-macros" class="alert alert-error oculto" role="alert"></div>
+                    </article>
+                </div>
+
+                <!-- Columna derecha: Resumen visual sticky -->
+                <aside class="plan-summary">
+                    <article class="card summary-card">
+                        <div class="summary-top">
+                            <span class="eyebrow">Tu resumen diario</span>
+                            <h3 id="resumen-titulo">Plan calculado</h3>
+                        </div>
+
+                        <div class="metric-pair">
+                            <div class="metric-tile">
+                                <span class="metric-label">Metabolismo basal (TMB)</span>
+                                <strong class="metric-num" id="res-tmb">—</strong>
+                                <span class="metric-unit">kcal en reposo</span>
+                            </div>
+                            <div class="metric-tile metric-highlight">
+                                <span class="metric-label">Gasto diario (TDEE)</span>
+                                <strong class="metric-num" id="res-tdee">—</strong>
+                                <span class="metric-unit" id="res-actividad-txt">actividad moderada</span>
+                            </div>
+                        </div>
+
+                        <div class="donut-section">
+                            <div id="donut-macros-host" class="donut-host" aria-label="Gráfico circular de macronutrientes"></div>
+                            <div class="donut-center-copy">
+                                <span class="donut-kcal" id="res-meta-kcal">—</span>
+                                <span class="donut-sub">kcal objetivo</span>
+                            </div>
+                        </div>
+
+                        <div class="macro-breakdown">
+                            <div class="macro-line">
+                                <div class="macro-line-left">
+                                    <span class="dot dot-prot"></span>
+                                    <div>
+                                        <strong>Proteínas</strong>
+                                        <span class="muted" id="res-prot-meta">0 kcal · 0%</span>
+                                    </div>
+                                </div>
+                                <strong class="macro-line-grams prot-color" id="res-prot-g">0 g</strong>
+                            </div>
+                            <div class="macro-line">
+                                <div class="macro-line-left">
+                                    <span class="dot dot-carb"></span>
+                                    <div>
+                                        <strong>Carbohidratos</strong>
+                                        <span class="muted" id="res-carb-meta">0 kcal · 0%</span>
+                                    </div>
+                                </div>
+                                <strong class="macro-line-grams carb-color" id="res-carb-g">0 g</strong>
+                            </div>
+                            <div class="macro-line">
+                                <div class="macro-line-left">
+                                    <span class="dot dot-fat"></span>
+                                    <div>
+                                        <strong>Grasas</strong>
+                                        <span class="muted" id="res-fat-meta">0 kcal · 0%</span>
+                                    </div>
+                                </div>
+                                <strong class="macro-line-grams fat-color" id="res-fat-g">0 g</strong>
+                            </div>
+                        </div>
+
+                        <div class="formula-preview" id="res-formula-live">
+                            Completa tus datos para ver el detalle del cálculo.
+                        </div>
+
+                        <button type="button" id="btn-ir-comidas" class="btn btn-primary btn-block">
+                            Registrar mis comidas de hoy →
+                        </button>
+                    </article>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ==================== VISTA 2: REGISTRO DE COMIDAS ==================== -->
+        <section id="vista-comidas" class="vista oculto" role="tabpanel" aria-labelledby="tab-comidas">
+            <!-- Panel superior de progreso -->
+            <article class="card daily-dashboard">
+                <div class="daily-left">
+                    <div class="donut-section donut-sm">
+                        <div id="donut-progreso-host" class="donut-host" aria-label="Progreso diario de calorías"></div>
+                        <div class="donut-center-copy">
+                            <span class="donut-kcal" id="dia-kcal-consumidas">0</span>
+                            <span class="donut-sub" id="dia-kcal-sub">kcal hoy</span>
+                        </div>
+                    </div>
+                    <div class="daily-headline">
+                        <span class="eyebrow">Balance del día</span>
+                        <h2 id="dia-estado-titulo">Empieza registrando tu primera comida</h2>
+                        <p class="muted" id="dia-estado-desc">Suma alimentos desde el catálogo rápido o agrega uno personalizado.</p>
+                    </div>
+                </div>
+
+                <div class="daily-bars">
+                    <div class="bar-block">
+                        <div class="bar-top">
+                            <span><span class="dot dot-prot"></span>Proteínas</span>
+                            <strong id="dia-prot-txt">0.0 g</strong>
+                        </div>
+                        <progress id="dia-prot-bar" class="progress-prot" value="0" max="100"></progress>
+                    </div>
+                    <div class="bar-block">
+                        <div class="bar-top">
+                            <span><span class="dot dot-carb"></span>Carbohidratos</span>
+                            <strong id="dia-carb-txt">0.0 g</strong>
+                        </div>
+                        <progress id="dia-carb-bar" class="progress-carb" value="0" max="100"></progress>
+                    </div>
+                    <div class="bar-block">
+                        <div class="bar-top">
+                            <span><span class="dot dot-fat"></span>Grasas</span>
+                            <strong id="dia-fat-txt">0.0 g</strong>
+                        </div>
+                        <progress id="dia-fat-bar" class="progress-fat" value="0" max="100"></progress>
+                    </div>
+                </div>
+            </article>
+
+            <div class="comidas-layout">
+                <!-- Columna izquierda: Agregar alimentos -->
+                <div class="comidas-adder">
+                    <article class="card">
+                        <div class="card-head">
+                            <span class="step-pill">Rápido</span>
+                            <div>
+                                <h3>Agregar alimento</h3>
+                                <p class="muted">Elige el momento del día y selecciona del catálogo o escribe tu alimento.</p>
+                            </div>
+                        </div>
+
+                        <div class="meal-picker" id="selector-tipo-comida" role="group" aria-label="Momento de comida"></div>
+
+                        <!-- Catálogo rápido -->
+                        <div class="catalog-box">
+                            <div class="catalog-header">
+                                <label for="buscar-catalogo">Alimentos comunes (1 clic para agregar)</label>
+                                <div class="portion-group" role="group" aria-label="Multiplicador de porción">
+                                    <span class="muted">Porción:</span>
+                                    <button type="button" class="chip chip-xs" data-porcion="0.5">½×</button>
+                                    <button type="button" class="chip chip-xs active" data-porcion="1">1×</button>
+                                    <button type="button" class="chip chip-xs" data-porcion="1.5">1.5×</button>
+                                    <button type="button" class="chip chip-xs" data-porcion="2">2×</button>
+                                </div>
+                            </div>
+                            <input id="buscar-catalogo" type="text" placeholder="Buscar pollo, huevo, avena, arroz, plátano..." autocomplete="off">
+                            <div id="grid-catalogo" class="catalog-grid"></div>
+                        </div>
+
+                        <div class="divider"></div>
+
+                        <!-- Alimento personalizado -->
+                        <form id="form-comida-custom" class="custom-food-form" novalidate>
+                            <h4 class="sub-heading">O ingresa un alimento personalizado</h4>
+                            <div class="field">
+                                <label for="custom-nombre">Nombre del alimento</label>
+                                <input id="custom-nombre" type="text" maxlength="100" placeholder="Ej. Tacos de pescado a la plancha" required>
+                            </div>
+                            <div class="fields-3">
+                                <div class="field">
+                                    <label for="custom-prot">Proteínas (g)</label>
+                                    <input id="custom-prot" type="number" step="0.1" min="0" value="0" required>
+                                </div>
+                                <div class="field">
+                                    <label for="custom-carb">Carbos (g)</label>
+                                    <input id="custom-carb" type="number" step="0.1" min="0" value="0" required>
+                                </div>
+                                <div class="field">
+                                    <label for="custom-fat">Grasas (g)</label>
+                                    <input id="custom-fat" type="number" step="0.1" min="0" value="0" required>
+                                </div>
+                            </div>
+
+                            <div class="live-kcal-row">
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" id="custom-auto-kcal" checked>
+                                    <span>Calcular calorías automático (4/4/9)</span>
+                                </label>
+                                <span class="kcal-preview-badge" id="preview-kcal-custom">Estimado: 0 kcal</span>
+                            </div>
+
+                            <div class="field oculto" id="wrap-kcal-manual">
+                                <label for="custom-kcal">Calorías exactas de la etiqueta (kcal)</label>
+                                <input id="custom-kcal" type="number" step="1" min="0" value="0">
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-block">Agregar al registro</button>
+                        </form>
+                        <div id="error-comida" class="alert alert-error oculto" role="alert"></div>
+                    </article>
+                </div>
+
+                <!-- Columna derecha: Diario del día -->
+                <div class="comidas-log">
+                    <article class="card">
+                        <div class="log-head">
+                            <div>
+                                <h3>Diario de hoy</h3>
+                                <p class="muted" id="subtitulo-diario">0 alimentos registrados</p>
+                            </div>
+                            <button type="button" id="btn-limpiar-dia" class="btn btn-xs btn-ghost">Limpiar día</button>
+                        </div>
+
+                        <div id="filtros-diario" class="filter-chips" role="group" aria-label="Filtrar diario por tipo de comida"></div>
+
+                        <div id="diario-vacio" class="empty-card">
+                            <p class="empty-title">Tu diario de hoy está vacío</p>
+                            <p class="muted">Haz clic en cualquier alimento del catálogo a la izquierda o registra uno personalizado para ver tu resumen.</p>
+                            <button type="button" id="btn-ejemplo-comidas" class="btn btn-soft">Cargar menú de ejemplo</button>
+                        </div>
+
+                        <div id="diario-lista" class="meal-groups oculto"></div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VISTA 3: FÓRMULAS Y GUÍA ==================== -->
+        <section id="vista-guia" class="vista oculto" role="tabpanel" aria-labelledby="tab-guia">
+            <div class="guide-grid">
+                <article class="card">
+                    <span class="step-pill">Fórmula 1</span>
+                    <h3>TMB — Mifflin-St Jeor</h3>
+                    <p class="muted">Estima las calorías mínimas que necesita tu organismo en reposo total durante 24 horas.</p>
+                    <div class="formula-box">
+                        <p><strong>Hombres:</strong> (10 × peso kg) + (6.25 × altura cm) − (5 × edad) + 5</p>
+                        <p><strong>Mujeres:</strong> (10 × peso kg) + (6.25 × altura cm) − (5 × edad) − 161</p>
+                    </div>
+                </article>
+
+                <article class="card">
+                    <span class="step-pill">Fórmula 2</span>
+                    <h3>Gasto Calórico Diario (TDEE)</h3>
+                    <p class="muted">Multiplica la TMB por el factor correspondiente a tu nivel de actividad semanal:</p>
+                    <ul class="guide-list">
+                        <li><strong>Sedentario (×1.2):</strong> Poco o ningún ejercicio</li>
+                        <li><strong>Ligero (×1.375):</strong> Ejercicio ligero 1–3 días/semana</li>
+                        <li><strong>Moderado (×1.55):</strong> Ejercicio moderado 3–5 días/semana</li>
+                        <li><strong>Intenso (×1.725):</strong> Ejercicio fuerte 6–7 días/semana</li>
+                        <li><strong>Muy intenso (×1.9):</strong> Entrenamiento diario exigente o trabajo físico</li>
+                    </ul>
+                </article>
+
+                <article class="card">
+                    <span class="step-pill">Fórmula 3</span>
+                    <h3>Reparto de Macronutrientes</h3>
+                    <p class="muted">Los porcentajes deben sumar exactamente <strong>100%</strong>. Cada gramo aporta:</p>
+                    <ul class="guide-list">
+                        <li><strong>Proteínas:</strong> 4 kcal por gramo → <code>(Calorías × %) / 4</code></li>
+                        <li><strong>Carbohidratos:</strong> 4 kcal por gramo → <code>(Calorías × %) / 4</code></li>
+                        <li><strong>Grasas:</strong> 9 kcal por gramo → <code>(Calorías × %) / 9</code></li>
+                    </ul>
+                </article>
+
+                <article class="card">
+                    <span class="step-pill">Fórmula 4</span>
+                    <h3>Registro de Comidas</h3>
+                    <p class="muted">Suma las calorías y gramos de proteínas, carbohidratos y grasas de cada alimento registrado en el día, comparándolos en vivo contra tu meta nutricional.</p>
+                    <p class="muted">Cuando el registro está vacío, todos los totales se reportan de forma segura en <strong>0.0</strong>.</p>
+                </article>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
